@@ -1,4 +1,4 @@
-"""Hungarian matching with extra positives near each ground-truth box.
+"""Hungarian matching of queries to ground-truth boxes.
 
 Derived from DETR (https://github.com/facebookresearch/detr, Apache License 2.0,
 Copyright (c) Facebook, Inc. and its affiliates) and its PARQ modification.
@@ -11,12 +11,10 @@ from torch import nn
 
 
 class HungarianMatcher(nn.Module):
-    """One-to-one Hungarian assignment on class + L1 centre cost, plus every query whose
-    reference point lies within `dist_threshold` (L1, patch units) of a GT centre
-    (at most `max_nearby_per_gt` per GT, sampled at random).
+    """Matches queries to ground-truth boxes.
 
     Returns per sample the matched (query, gt) index arrays and a mask of the queries that
-    enter the classification loss: queries near a GT that were not selected are left out.
+    enter the classification loss.
     """
 
     def __init__(self, cost_class=2.0, cost_center=0.25, dist_threshold=0.5, max_nearby_per_gt=8):

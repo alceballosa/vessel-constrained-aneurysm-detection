@@ -83,7 +83,8 @@ class RoPEMultiheadAttention(nn.Module):
 
 
 class EncoderLayer(nn.Module):
-    """Post-norm encoder layer. The level embedding is added to the features before every layer."""
+    """Post-norm encoder layer: self-attention with RoPE and a two-layer FFN, each with residual
+    and layer norm."""
 
     def __init__(self, d_model, d_ffn, dropout, activation, n_heads, rope_theta):
         super().__init__()

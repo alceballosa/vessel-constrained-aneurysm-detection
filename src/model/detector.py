@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 
 
 class AneurysmTokenHead(nn.Module):
-    """Per level: depthwise 3x3x3 conv -> GELU -> 1x1 conv to one logit per feature cell,
-    trained to predict whether the cell overlaps an aneurysm box."""
+    """Aneurysm token head (ATH): one head per level with independent weights, depthwise
+    3x3x3 conv -> GELU -> 1x1x1 pointwise conv to one logit per token."""
 
     def __init__(self, channels):
         super().__init__()
@@ -37,7 +37,7 @@ class AneurysmTokenHead(nn.Module):
 
 
 class DetectionModel(nn.Module):
-    """MedNeXt features -> vessel tokens (+ tokens kept by the aneurysm token head) ->
+    """MedNeXt features -> vessel tokens (+ tokens predicted by the aneurysm token head) ->
     RoPE transformer -> NUM_QUERIES boxes per 96^3 patch.
 
     Training batches carry `targets` (one dict per patch with normalised `center`, `size`
@@ -111,9 +111,9 @@ class DetectionModel(nn.Module):
     def tokens(self, x, vessel_seg, spacing, targets=None, generator=None):
         """Backbone features -> padded token sequence. With targets, also the token-head loss.
 
-        A feature cell becomes a token if the vessel mask keeps it or the token head predicts
-        it (sigmoid >= PRED_THR). The head's decision is a straight-through gate, so the
-        detection loss also trains the head.
+        Tokens predicted by the head (sigmoid >= PRED_THR) are combined with the vessel tokens.
+        The head's decision is a straight-through gate (hard mask forward, sigmoid gradient
+        backward), so the head is trained by its own loss plus the detection loss.
         """
         feats = self.backbone.encode_multiscale_feats(x)
         logits = self.token_head(feats)

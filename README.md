@@ -59,6 +59,24 @@ We do not redistribute any images. Download each dataset from its source, then f
 | ADAM (MICCAI 2020), public training set | MRA (TOF) | Test (113) | Challenge organisers ([Timmins et al., 2021](https://doi.org/10.1016/j.neuroimage.2021.118216)); the original website (adam.isi.uu.nl) is currently offline | Registration and data agreement with the organisers |
 | Private | CTA | Test (143) | Not publicly available; the possibility of sharing it is being assessed | — |
 
+## Model weights
+
+Download the model weights from [Google Drive](https://drive.google.com/drive/folders/1-sbsr4NjnloTN2pUhb91LPQzoXortXrJ?usp=sharing)
+into `weights/` at the repository root:
+
+```
+weights/
+├── cta_mra/checkpoint.pt   # CTA+MRA detector (configs/cta_mra.yaml)
+└── dynavessel/             # CTA artery/vein segmentation (nnU-Net v2 model folder)
+    ├── dataset.json
+    ├── dataset_fingerprint.json
+    ├── plans.json
+    └── fold_all/checkpoint_best.pth
+```
+
+MRA vessel masks come from the intracranial artery segmentation model of Mou et al. (COSTA), using the authors' weights
+(see [`segmentation/README.md`](segmentation/README.md)).
+
 <!-- REMAINING SECTIONS -->
 
 ## Results
