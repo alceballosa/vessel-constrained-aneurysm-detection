@@ -1,0 +1,4 @@
+# MRA-only training.
+EXP_NAME: mra
+DATA:
+  TRAIN_SETS: [rsna_mra]

@@ -1,0 +1,16 @@
+name: vessel-constrained
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.7.0
+      - numpy==2.3.5
+      - scipy==1.15.3
+      - pandas==2.3.3
+      - SimpleITK==2.5.3
+      - yacs==0.1.8
+      - PyYAML==6.0.3
+      - muon-optimizer==0.1.0

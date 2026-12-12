@@ -1,0 +1,4 @@
+# CTA + MRA training.
+EXP_NAME: cta_mra
+DATA:
+  TRAIN_SETS: [lia_internal_train, rsna_mra]

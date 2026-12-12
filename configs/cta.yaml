@@ -1,0 +1,4 @@
+# CTA-only training.
+EXP_NAME: cta
+DATA:
+  TRAIN_SETS: [lia_internal_train]
