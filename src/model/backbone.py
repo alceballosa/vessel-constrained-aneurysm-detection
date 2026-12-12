@@ -135,21 +135,22 @@ class MedNeXtBackbone(nn.Module):
         return [feats[i] for i in self.expose_stages]
 
     def compute_vessel_masks(self, vessel_seg, feats, generator=None):
-        """Per level: binary token mask (B, 1, d, h, w) and artery / vessel fractions (B, d*h*w),
-        thresholded with MID_LEVEL_THRESHOLD. The coarsest level keeps every cell. A level left
-        empty gets one random cell (drawn from `generator` when given).
+        """Per level: binary token mask (B, 1, d, h, w) and artery / vessel fractions (B, d*h*w).
+        A cell's fractions are the exact share of its voxels that are artery / artery + vein; l0 keeps
+        cells whose artery fraction reaches its MID_LEVEL_THRESHOLD, l1 cells whose vessel fraction does,
+        and the coarsest level keeps every cell. A level left empty gets one random cell (drawn from
+        `generator` when given).
         """
         artery = (vessel_seg == 1).float().detach()
         vein = (vessel_seg == 2).float().detach()
         masks, artery_fracs, vessel_fracs = [], [], []
         for i, feat in enumerate(feats):
             size = tuple(feat.shape[-3:])
-            a = F.interpolate(artery, size=size, mode="trilinear", align_corners=False)
-            v = F.interpolate(vein, size=size, mode="trilinear", align_corners=False)
+            a = F.adaptive_avg_pool3d(artery, output_size=size)
+            v = F.adaptive_avg_pool3d(vein, output_size=size)
             vessel = a + v
-            mask = (vessel >= self.thresholds[min(i, len(self.thresholds) - 1)]).float()
-            if i == 0:
-                mask = mask * (a / (a + v + 1e-8) >= 0.5).float()
+            thr = self.thresholds[min(i, len(self.thresholds) - 1)]
+            mask = ((a if i == 0 else vessel) >= thr).float()
             if i == len(feats) - 1:
                 mask = torch.ones_like(mask)
             for b in range(mask.shape[0]):

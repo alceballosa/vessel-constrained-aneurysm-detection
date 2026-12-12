@@ -1,10 +1,10 @@
 __pycache__/
 *.py[cod]
-data/
-results/
-weights/
+/data/
+/results/
+/weights/
 *.pt
 *.pth
 *.nii.gz
 *.log
-logs/
+/logs/

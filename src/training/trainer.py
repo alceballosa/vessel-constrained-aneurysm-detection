@@ -144,11 +144,17 @@ class Trainer:
             sampler = getattr(self.train_loader, "batch_sampler", None)
             if hasattr(sampler, "set_epoch"):
                 sampler.set_epoch(epoch)
+            self.raw_model.current_epoch = epoch
             metrics = {"epoch": epoch, **self._train_epoch(epoch)}
             last = epoch == cfg.TRAIN.MAX_EPOCHS - 1 or self._max_steps_reached()
             if self.val_loader is not None and ((epoch + 1) % cfg.TRAIN.VAL_EVERY == 0 or last):
                 metrics.update(self._validate())
             if self.is_main:
+                # checkpoint_best.pt: lowest held-out detection loss (token-head loss excluded)
+                key = "val/detection_loss"
+                seen = [h[key] for h in self.history if key in h]
+                if key in metrics and (not seen or metrics[key] < min(seen)):
+                    self._save(epoch, os.path.join(self.out_dir, "checkpoint_best.pt"))
                 self.history.append(metrics)
                 with open(os.path.join(self.out_dir, "history.json"), "w") as f:
                     json.dump(self.history, f, indent=1)
@@ -218,6 +224,7 @@ class Trainer:
             dist.all_reduce(t)
             sums, n = dict(zip(keys, t[:-1].tolist())), int(t[-1].item())
         out = {f"val/{k}": v / max(n, 1) for k, v in sums.items()}
+        out["val/detection_loss"] = out["val/total_loss"] - out.get("val/token_head_loss", 0.0)
         if self.is_main:
             logger.info("validation | %s", " | ".join(f"{k[4:]} {v:.4f}" for k, v in out.items()))
         self.model.train()

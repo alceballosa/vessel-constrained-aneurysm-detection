@@ -100,9 +100,9 @@ class EncoderLayer(nn.Module):
         self.rope_embed = RotaryEmbedding3D(d_model // n_heads, n_heads, rope_theta)
 
     def forward(self, x, level_pe, key_padding_mask, coords):
-        x = x + level_pe
+        qk = x + level_pe   # level embeddings on queries and keys only
         cis = self.rope_embed(coords)
-        x2 = self.self_attn(x, x, x, key_padding_mask=key_padding_mask, freqs_cis_q=cis, freqs_cis_k=cis)
+        x2 = self.self_attn(qk, qk, x, key_padding_mask=key_padding_mask, freqs_cis_q=cis, freqs_cis_k=cis)
         x = self.norm1(x + self.dropout1(x2))
         x2 = self.linear2(self.dropout2(self.activation(self.linear1(x))))
         return self.norm2(x + self.dropout3(x2))
@@ -144,16 +144,17 @@ class DecoderLayer(nn.Module):
         self.norm3 = nn.LayerNorm(d_model)
         self.rope_embed_query = RotaryEmbedding3D(d_model // n_heads, n_heads, rope_theta)
 
-    def forward(self, ref, ref_pos, memory, memory_pos, key_padding_mask, query_coords, memory_cis):
+    def forward(self, ref, ref_pos, memory, memory_pos, key_padding_mask, query_coords, memory_coords):
+        # Queries and tokens are rotated with this layer's frequencies, so the cross-attention phase depends only on
+        # the query-to-token offset. Position / level embeddings go on queries and keys only.
         query_cis = self.rope_embed_query(query_coords)
-        ref = ref + ref_pos
-        ref2 = self.self_attn(ref, ref, ref, freqs_cis_q=query_cis, freqs_cis_k=query_cis)
+        memory_cis = self.rope_embed_query(memory_coords)
+        q = ref + ref_pos
+        ref2 = self.self_attn(q, q, ref, freqs_cis_q=query_cis, freqs_cis_k=query_cis)
         ref = self.norm2(ref + self.dropout2(ref2))
 
-        ref = ref + ref_pos
-        memory = memory + memory_pos
         ref2 = self.cross_attn(
-            ref, memory, memory, key_padding_mask=key_padding_mask,
+            ref + ref_pos, memory + memory_pos, memory, key_padding_mask=key_padding_mask,
             freqs_cis_q=query_cis, freqs_cis_k=memory_cis,
         )
         ref = self.norm1(ref + self.dropout1(ref2))
@@ -176,11 +177,11 @@ class Decoder(nn.Module):
         self.class_head = MLPHead(d_model, hidden, num_classes + 1, head_dropout)
 
     def forward(self, query, ref_loc, query_pos, memory, memory_pos, key_padding_mask,
-                memory_cis, patch_size_mm):
+                memory_coords, patch_size_mm):
         output = query
         query_coords = ref_loc * patch_size_mm.unsqueeze(1)
         for layer in self.layers:
-            output = layer(output, query_pos, memory, memory_pos, key_padding_mask, query_coords, memory_cis)
+            output = layer(output, query_pos, memory, memory_pos, key_padding_mask, query_coords, memory_coords)
 
         out = output.permute(0, 2, 1)
         center = (self.center_head(out).permute(0, 2, 1) + inverse_sigmoid(ref_loc)).sigmoid()
@@ -196,7 +197,7 @@ class Decoder(nn.Module):
 
 
 class DetectionTransformer(nn.Module):
-    """CLS token + vessel tokens -> RoPE encoder -> query decoder.
+    """Vessel tokens -> RoPE encoder -> query decoder.
 
     Token and query coordinates are in millimetres; see DetectionModel for how they are formed.
     """
@@ -209,8 +210,6 @@ class DetectionTransformer(nn.Module):
 
         self.level_embed = nn.Parameter(torch.Tensor(tcfg.N_LEVELS, d_model))
         self.reference_points = nn.Linear(d_model, 3)
-        self.cls_token = nn.Parameter(torch.zeros(d_model))
-        self.cls_pos_embed = nn.Parameter(torch.zeros(d_model))
 
         layer_args = (
             d_model, tcfg.FFN_DIM, tcfg.DROPOUT, tcfg.ACTIVATION, tcfg.N_HEADS,
@@ -227,26 +226,15 @@ class DetectionTransformer(nn.Module):
         nn.init.xavier_uniform_(self.reference_points.weight.data, gain=1.0)
         nn.init.constant_(self.reference_points.bias.data, 0.0)
         nn.init.normal_(self.level_embed)
-        nn.init.normal_(self.cls_token, std=0.02)
-        nn.init.normal_(self.cls_pos_embed, std=0.02)
 
     def forward(self, feats, pos_embs, query_embed, key_padding_mask, coords, patch_size_mm):
         """feats/pos_embs (B, T, D), key_padding_mask (B, T), coords (B, T, 3), patch_size_mm (B, 3)."""
         bs = feats.shape[0]
-        cls = self.cls_token.view(1, 1, -1).expand(bs, -1, -1)
-        cls_pos = self.cls_pos_embed.view(1, 1, -1).expand(bs, -1, -1)
-        x = torch.cat([cls, feats], dim=1)
-        pos = torch.cat([cls_pos, pos_embs], dim=1)
-        mask = torch.cat([torch.zeros(bs, 1, device=key_padding_mask.device, dtype=key_padding_mask.dtype),
-                          key_padding_mask], dim=1)
-        coords_all = torch.cat([torch.zeros(bs, 1, 3, device=coords.device, dtype=coords.dtype), coords], dim=1)
-
-        memory = self.encoder(x, pos, mask, coords_all)[:, 1:]
-        memory_cis = self.encoder.layers[0].rope_embed(coords)
+        memory = self.encoder(feats, pos_embs, key_padding_mask, coords)
 
         ref_pos, ref = torch.split(query_embed, memory.shape[-1], dim=1)
         ref_pos = ref_pos.unsqueeze(0).expand(bs, -1, -1)
         ref = ref.unsqueeze(0).expand(bs, -1, -1)
         ref_loc = self.reference_points(ref_pos).sigmoid()
 
-        return self.decoder(ref, ref_loc, ref_pos, memory, pos_embs, key_padding_mask, memory_cis, patch_size_mm)
+        return self.decoder(ref, ref_loc, ref_pos, memory, pos_embs, key_padding_mask, coords, patch_size_mm)

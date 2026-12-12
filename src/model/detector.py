@@ -62,7 +62,9 @@ class DetectionModel(nn.Module):
 
         self.coverage_thr = [float(x) for x in hcfg.COVERAGE_THR]
         self.token_head_loss_w = float(hcfg.LOSS_WEIGHT)
-        self.pos_weight_max = float(hcfg.POS_WEIGHT_MAX)
+        self.pos_weight = float(hcfg.POS_WEIGHT)
+        self.warmup_epochs = int(hcfg.WARMUP_EPOCHS)
+        self.current_epoch = 0   # set by the trainer at every epoch
         self.gate_thr = float(hcfg.PRED_THR)
 
         lcfg = dcfg.LOSS
@@ -113,28 +115,31 @@ class DetectionModel(nn.Module):
 
         Tokens predicted by the head (sigmoid >= PRED_THR) are combined with the vessel tokens.
         The head's decision is a straight-through gate (hard mask forward, sigmoid gradient
-        backward), so the head is trained by its own loss plus the detection loss.
+        backward), so the head is trained by its own loss plus the detection loss. During the
+        first WARMUP_EPOCHS of training the head's tokens are the ground-truth coverage targets.
         """
         feats = self.backbone.encode_multiscale_feats(x)
         logits = self.token_head(feats)
         vessel_masks, vessel_info = self.backbone.compute_vessel_masks(vessel_seg, feats, generator)
 
-        head_loss = None
+        head_loss, cover = None, None
         if targets is not None:
             box_mask = self._box_mask(vessel_seg.shape, targets, x.device)
-            head_loss = 0.0
+            head_loss, cover = 0.0, []
+            pos_weight = torch.tensor(self.pos_weight, device=x.device)
             for lg, f, thr in zip(logits, feats, self.coverage_thr):
                 tg = (F.adaptive_avg_pool3d(box_mask, f.shape[-3:]) >= thr).float()
-                n_pos = tg.sum().detach()
-                pos_weight = ((float(tg.numel()) - n_pos) / n_pos.clamp(min=1.0)).clamp(max=self.pos_weight_max)
+                cover.append(tg)
                 head_loss = head_loss + F.binary_cross_entropy_with_logits(lg, tg, pos_weight=pos_weight)
             head_loss = head_loss / len(logits) * self.token_head_loss_w
+        warmup = self.training and cover is not None and self.current_epoch < self.warmup_epochs
 
         survival = []
-        for lg, vm in zip(logits, vessel_masks):
+        for i, (lg, vm) in enumerate(zip(logits, vessel_masks)):
             gate = torch.sigmoid(lg)
             hard = (gate >= self.gate_thr).float()
-            survival.append(torch.maximum(gate + (hard - gate).detach(), vm.detach().float()))
+            head = cover[i] if warmup else gate + (hard - gate).detach()
+            survival.append(torch.maximum(head, vm.detach().float()))
         gated = [f * m for f, m in zip(feats, survival)]
         keep = [(m.detach() > 0.5).float() for m in survival]
         coords = self.backbone.token_coordinates(gated, spacing)

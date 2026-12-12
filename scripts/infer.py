@@ -6,7 +6,7 @@
 
 Scans are read from DATA.ROOT/<dataset>/{IMAGE_SUBDIR,VESSEL_SUBDIR}/<uid>.nii.gz, for the
 uids in labels/scans/<dataset>.txt (or --scans). Datasets listed in DATA.MRA_SETS are
-z-scored, all others are windowed as CTA. predictions.csv has one row per detection:
+z-scored, all others are clipped to the CTA window and z-scored. predictions.csv has one row per detection:
 seriesuid, prob, coordZ, coordY, coordX, d, h, w, with coordX / coordY / coordZ / w / h / d
 on the same array axes as the label CSVs (voxels of the 0.4 mm volumes).
 """
