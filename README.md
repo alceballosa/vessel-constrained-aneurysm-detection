@@ -52,7 +52,7 @@ We do not redistribute any images. Download each dataset from its source, then f
 |---|---|---|---|---|
 | LIA (Large Intracranial Aneurysm), internal set | CTA | Internal Train (1,186) / Internal Test (152) | [Zenodo 6801398](https://zenodo.org/records/6801398) | Request on Zenodo (institutional email, affiliation, intended use); non-commercial |
 | LIA, external set | CTA | External Test (138) | [Zenodo 6801398](https://zenodo.org/records/6801398) | As above |
-| CMHA | CTA | Test (143) | [figshare 26965450](https://doi.org/10.6084/m9.figshare.26965450) (`patients.rar`, `controls.rar`) | Open, CC BY 4.0 |
+| CMHA | CTA | Test (143) | [figshare 26965450](https://doi.org/10.6084/m9.figshare.26965450) | Open, CC BY 4.0 |
 | RSNA Intracranial Aneurysm Detection 2025 | MRA (TOF) | Train (1,248) | [Kaggle](https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection) (series with `Modality == "MRA"`) | Kaggle account, accept the competition rules; non-commercial |
 | Lausanne TOF-MRA Aneurysm Cohort | MRA (TOF) | Test (296) | [OpenNeuro ds003949](https://openneuro.org/datasets/ds003949/versions/1.0.1) | Open, CC0 |
 | Royal Brisbane TOF-MRA Aneurysm Database | MRA (TOF) | Test (65) | [OpenNeuro ds005096 v1.0.3](https://openneuro.org/datasets/ds005096/versions/1.0.3) | Open, CC0 |

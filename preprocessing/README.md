@@ -1,11 +1,18 @@
 # Preprocessing
 
+We resample all scans to 0.4 mm spacing and crop to 425 axial slices, which preserves the full brain for over 99% of
+our data. We clip CTA scans to a HU range of [0, 800], after which we use Z-score normalization. Since MRI intensity
+values are unbounded, we only use Z-score normalization on the MRA datasets.
+
+Resampling and cropping are done once, by the commands below. Clipping and Z-score normalization happen in the data
+loader.
+
 Input: one NIfTI per scan, named `<seriesuid>.nii.gz` as listed in `labels/scans/<dataset>.txt`, in
-`data/<dataset>/og/`. Output: the scans the labels index into.
+`data/<dataset>/og/`.
 
 ```
 data/<dataset>/og/<seriesuid>.nii.gz                    original scan
-data/<dataset>/crop_0.4_compressed/<seriesuid>.nii.gz   0.4 mm, top 425 slices, int16 (this step)
+data/<dataset>/crop_0.4_compressed/<seriesuid>.nii.gz   0.4 mm, 425 axial slices, int16 (this step)
 data/<dataset>/crop_0.4_vessel/<seriesuid>.nii.gz       vessel mask (../segmentation)
 ```
 
@@ -22,9 +29,12 @@ for d in rsna_mra adam brisbane lausanne; do
 done
 ```
 
-Per scan: linear resample to 0.4 mm (output size `int(size * spacing / 0.4)`, origin and direction kept), keep the top
-425 slices, clip CTA at -512 HU, round to int16. CTA scans already within 0.01 mm of 0.4 mm on every axis are not
-resampled; their headers keep the original spacing (e.g. 0.390625 mm).
+Per scan:
+- Linear resampling to 0.4 mm. The output size is `int(size * spacing / 0.4)`; origin and direction are kept. For CTA,
+  a spacing within 0.01 mm of 0.4 mm on every axis counts as 0.4 mm, and the scan keeps its own grid
+  (e.g. 0.390625 x 0.390625 x 0.4 mm).
+- The top (most superior) 425 axial slices are kept.
+- The result is stored as int16, with CTA values below -512 HU set to -512.
 
 ## 2. Check the grids
 
@@ -32,4 +42,4 @@ resampled; their headers keep the original spacing (e.g. 0.390625 mm).
 python preprocessing/check_grid.py data/lia_internal_test/crop_0.4_compressed lia_internal_test
 ```
 
-Compares the orientation, spacing and shape of every scan with `labels/scan_geometry.json`.
+This compares the orientation, spacing and shape of every scan with `labels/scan_geometry.json`.

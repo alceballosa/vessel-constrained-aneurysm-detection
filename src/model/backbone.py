@@ -77,10 +77,10 @@ def voxel_grid(d, h, w, device):
 
 
 class MedNeXtBackbone(nn.Module):
-    """MedNeXt encoder exposing three feature levels (strides 8, 16 and 32 by default).
+    """MedNeXt encoder exposing three feature levels (patch sizes 8, 16 and 32 by default).
 
-    Besides the features it provides the vessel-guided tokeniser:
-      * `compute_vessel_masks`: which feature cells contain enough artery/vein voxels;
+    Besides the features it provides the vessel-guided token filtering:
+      * `compute_vessel_masks`: which feature cells are vessel tokens;
       * `token_coordinates`: centre of every feature cell in input voxels, scaled by spacing;
       * `mask_and_flatten`: projects each level to d_model, adds artery/vein type and level
         embeddings, and gathers the kept tokens into a padded (B, T, d_model) sequence.

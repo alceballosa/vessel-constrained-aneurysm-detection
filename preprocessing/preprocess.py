@@ -4,7 +4,7 @@ Per scan (SimpleITK, same steps and order as the grids the labels were made on):
   1. Resample to 0.4 mm isotropic with linear interpolation, keeping the original origin and direction. The output
      size along each axis is int(size * spacing / 0.4). CTA only: a scan whose spacing is already within 0.01 mm of
      0.4 mm on every axis is kept as it is (its header keeps the source spacing, e.g. 0.390625 x 0.390625 x 0.399994).
-  2. Keep the top 425 slices (170 mm) along the last array axis: taller stacks lose their lowest slices.
+  2. Crop to 425 axial slices (170 mm, last array axis): taller stacks lose their lowest (most inferior) slices.
      Scans with 425 slices or fewer are unchanged.
   3. CTA: set every voxel <= -512 HU to -512. Both modalities are rounded and stored as int16.
 

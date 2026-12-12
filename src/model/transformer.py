@@ -85,7 +85,7 @@ class RoPEMultiheadAttention(nn.Module):
 class EncoderLayer(nn.Module):
     """Post-norm encoder layer. The level embedding is added to the features before every layer."""
 
-    def __init__(self, d_model, d_ffn, dropout, activation, n_heads, rope_theta, rope_freq_scale):
+    def __init__(self, d_model, d_ffn, dropout, activation, n_heads, rope_theta):
         super().__init__()
         self.self_attn = RoPEMultiheadAttention(d_model, n_heads, dropout=dropout)
         self.dropout1 = nn.Dropout(dropout)
@@ -96,7 +96,7 @@ class EncoderLayer(nn.Module):
         self.linear2 = nn.Linear(d_ffn, d_model)
         self.dropout3 = nn.Dropout(dropout)
         self.norm2 = nn.LayerNorm(d_model)
-        self.rope_embed = RotaryEmbedding3D(d_model // n_heads, n_heads, rope_theta, rope_freq_scale)
+        self.rope_embed = RotaryEmbedding3D(d_model // n_heads, n_heads, rope_theta)
 
     def forward(self, x, level_pe, key_padding_mask, coords):
         x = x + level_pe
@@ -127,7 +127,7 @@ class Encoder(nn.Module):
 class DecoderLayer(nn.Module):
     """Query self-attention, cross-attention to the encoded tokens, FFN (post-norm)."""
 
-    def __init__(self, d_model, d_ffn, dropout, activation, n_heads, rope_theta, rope_freq_scale):
+    def __init__(self, d_model, d_ffn, dropout, activation, n_heads, rope_theta):
         super().__init__()
         self.cross_attn = RoPEMultiheadAttention(d_model, n_heads, dropout=dropout)
         self.dropout1 = nn.Dropout(dropout)
@@ -141,7 +141,7 @@ class DecoderLayer(nn.Module):
         self.linear2 = nn.Linear(d_ffn, d_model)
         self.dropout4 = nn.Dropout(dropout)
         self.norm3 = nn.LayerNorm(d_model)
-        self.rope_embed_query = RotaryEmbedding3D(d_model // n_heads, n_heads, rope_theta, rope_freq_scale)
+        self.rope_embed_query = RotaryEmbedding3D(d_model // n_heads, n_heads, rope_theta)
 
     def forward(self, ref, ref_pos, memory, memory_pos, key_padding_mask, query_coords, memory_cis):
         query_cis = self.rope_embed_query(query_coords)
@@ -213,7 +213,7 @@ class DetectionTransformer(nn.Module):
 
         layer_args = (
             d_model, tcfg.FFN_DIM, tcfg.DROPOUT, tcfg.ACTIVATION, tcfg.N_HEADS,
-            tcfg.ROPE_BASE, float(tcfg.ROPE_FREQ_SCALE),
+            tcfg.ROPE_BASE,
         )
         self.encoder = Encoder(EncoderLayer(*layer_args), tcfg.N_ENC_LAYERS, use_checkpoint=tcfg.USE_CHECKPOINT)
         self.decoder = Decoder(

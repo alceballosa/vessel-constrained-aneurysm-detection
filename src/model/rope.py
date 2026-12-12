@@ -6,13 +6,10 @@ import torch
 import torch.nn as nn
 
 
-def init_3d_freqs(dim, num_heads, theta=10.0, scale=1.0):
-    """Per-head frequencies, shape (3, num_heads, dim // 2).
-
-    `scale` multiplies the whole spectrum, which is the same as scaling the coordinates:
-    with coordinates in mm, scale = 1 / spacing gives the spectrum of voxel coordinates.
-    """
-    mag = scale / (theta ** (torch.arange(0, dim, 2).float() / dim))
+def init_3d_freqs(dim, num_heads, theta=10.0):
+    """Per-head frequencies, shape (3, num_heads, dim // 2): magnitudes theta^(-2i/dim)
+    along one random 3D direction per head."""
+    mag = 1.0 / (theta ** (torch.arange(0, dim, 2).float() / dim))
     fd, fh, fw = [], [], []
     for _ in range(num_heads):
         azimuth = torch.rand(1) * 2 * math.pi
@@ -53,9 +50,9 @@ def apply_rotary_emb(q, k, freqs_cis_q, freqs_cis_k=None):
 class RotaryEmbedding3D(nn.Module):
     """Learnable per-head 3D frequencies; forward maps coordinates (B, T, 3) to complex rotations."""
 
-    def __init__(self, head_dim, num_heads, theta=10.0, freq_scale=1.0):
+    def __init__(self, head_dim, num_heads, theta=10.0):
         super().__init__()
-        self.freqs = nn.Parameter(init_3d_freqs(head_dim, num_heads, theta, freq_scale))
+        self.freqs = nn.Parameter(init_3d_freqs(head_dim, num_heads, theta))
 
     def forward(self, coords):
         squeeze = coords.dim() == 2
